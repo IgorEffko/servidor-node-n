@@ -18,7 +18,7 @@ const connection = mysql.createConnection({
   host: 'localhost',
   user: 'root',
     password: '',
-    database: 'vestshop_supa'
+    database: 'infoportal_supa'
 });
 
 // Conecta ao banco de dados
@@ -41,7 +41,30 @@ connection.connect((err) => {
           return;
         }
       } );
+
+
+      // Tabela 'noticias' (RF04)
+      const createNoticiasTableQuery = `
+        CREATE TABLE IF NOT EXISTS noticias(
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          titulo VARCHAR(255) NOT NULL,
+          conteudo TEXT NOT NULL,
+          midia_url VARCHAR(255),
+          status VARCHAR(50) DEFAULT 'rascunho',
+          criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )`;
+
+      connection.query(createNoticiasTableQuery, (err) => {
+        if (err) {
+          console.error('Erro ao criar tabela: ', err.stack);
+          return;
+        }
+      });
+
+
 });
+
+
 
 app.get('/alunos', (req, res) => {
   connection.query('SELECT * FROM alunos', (err, results) => {
@@ -55,4 +78,50 @@ app.get('/alunos', (req, res) => {
 
 app.listen(port, () => {
   console.log(`Servidor rodando em http://localhost:${port}/`);
+});
+
+//=========================================================================================================
+// Redigir/Criar notícia (com mídia anexada)
+app.post('/noticias', (req, res) => {
+  const { titulo, conteudo, midia_url, status } = req.body;
+  const statusNoticia = status || 'rascunho';
+
+  const query = 'INSERT INTO noticias (titulo, conteudo, midia_url, status) VALUES (?, ?, ?, ?)';
+
+  connection.query(query, [titulo, conteudo, midia_url, statusNoticia], (err, results) => {
+    if (err) {
+      return res.status(500).json({ erro: 'Erro ao criar noticia'});
+    }
+    res.status(201).json({ id: results.insertId, titulo, conteudo, midia_url, status: statusNoticia });
+  });
+});
+
+// Editar notícia
+app.put('/noticias/:id', (req, res) => {
+  const { id } = req.params;
+  const { titulo, conteudo, midia_url } = req.body;
+
+  const query = 'UPDATE noticias SET titulo = ?, conteudo = ?, midia_url = ? WHERE id = ?';
+
+  connection.query(query, [titulo, conteudo, midia_url, id], (err) => {
+    if (err) {
+      return res.status(500).json({ erro: 'Erro ao atualizar noticia'});
+    }
+    res.json({ mensagem: 'Notícia atualizada com sucesso'});
+  });
+});
+
+// Controle do ciclo de vida (Alterar status: 'rascunho', 'publicado', 'arquivado')
+app.patch('/noticias/:id/status', (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const query = 'UPDATE noticias SET status = ? WHERE id = ?';
+
+  connection.query(query, [status, id], (err) => {
+    if (err) {
+      return res.status(500).json({ erro: 'Erro ao alterar status da noticia'});
+    }
+    res.json({ mensagem: 'Status da notícia atualizado com sucesso'});
+  });
 });
